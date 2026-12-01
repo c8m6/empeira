@@ -45,7 +45,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         with:
           ruby-version: '3.4'
       - name: Download the existing GitHub release gem
@@ -92,7 +92,7 @@ jobs:
           '
       - name: Authenticate to RubyGems.org using OIDC
         if: ${{ !inputs.dry_run }}
-        uses: rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a # v2.1.0
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
       - name: Publish the verified, unchanged gem
         if: ${{ !inputs.dry_run }}
         run: gem push "$(find pkg -maxdepth 1 -name '*.gem' -type f -print -quit)" --host https://rubygems.org
