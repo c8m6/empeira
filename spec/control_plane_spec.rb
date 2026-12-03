@@ -85,6 +85,27 @@ RSpec.describe Empeira::ControlPlane::Controller do
                                     'Dns' => 'running')
   end
 
+  it 'reconciles heap and memory changes only on the server while retaining nodes and storage' do
+    mutate(controller, :up)
+    state = @store.load
+    state['nodes'] = rewrite_node_records
+    @store.with_lock { @store.write(state) }
+    volumes = Marshal.load(Marshal.dump(runtime.volumes))
+    changes = [{ 'memory' => 4096 }, { 'memory' => 4096, 'runtime' => { 'java_arguments' => %w[-Xms512m -Xmx1g] } }]
+    changes.each do |server|
+      ids = runtime.services.transform_values { |resource| resource.fetch('id') }
+      expect(mutate(controller('server' => server), :up)).to be(true)
+      changed = runtime.services.transform_values { |resource| resource.fetch('id') }
+      expect(changed.fetch('server')).not_to eq(ids.fetch('server'))
+      expect(changed.except('server')).to eq(ids.except('server'))
+      expect(@store.load.fetch('nodes')).to eq(state.fetch('nodes'))
+      expect(runtime.volumes).to eq(volumes)
+      runtime.calls.clear
+      expect(mutate(controller('server' => server), :up)).to be(false)
+      expect(runtime.calls.none? { |kind, _| %i[create remove start].include?(kind) }).to be(true)
+    end
+  end
+
   it 'retries failed database initialization and refreshes a previous setup revision on the same volume' do
     plane = controller
     allow(runtime).to receive(:service_exec).and_wrap_original do |original, resource, arguments, **options|

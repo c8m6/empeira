@@ -246,6 +246,7 @@ module Empeira
   module Server
     autoload :EnvironmentConfiguration, "#{__dir__}/empeira/server/environment_configuration"
     autoload :HTTP, "#{__dir__}/empeira/server/http"
+    autoload :JavaArguments, "#{__dir__}/empeira/server/java_arguments"
     autoload :PuppetDBRuntime, "#{__dir__}/empeira/server/puppetdb_runtime"
     autoload :RelayCertificate, "#{__dir__}/empeira/server/relay_certificate"
     autoload :Runtime, "#{__dir__}/empeira/server/runtime"

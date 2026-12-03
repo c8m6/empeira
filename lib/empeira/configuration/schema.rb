@@ -52,7 +52,7 @@ module Empeira
       # these to addons, even when their nested keys do not resemble secret names.
       ADDON_PRIVATE_PATHS = [
         %w[vm console root_password], %w[eyaml private_key], %w[browser start_url],
-        %w[server runtime startup arguments], %w[puppetdb runtime java_arguments],
+        %w[server runtime startup arguments], %w[server runtime java_arguments], %w[puppetdb runtime java_arguments],
         %w[puppetdb runtime main_arguments], %w[containers additional * environment],
         %w[containers additional * command], %w[containers additional * configuration content],
         %w[addons * config]

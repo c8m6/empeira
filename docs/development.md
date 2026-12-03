@@ -24,6 +24,18 @@ To reproduce a CI test job, activate the corresponding Ruby, install the locked
 bundle and run `bundle exec rspec --exclude-pattern 'spec/integration/**/*_spec.rb'`.
 Runtime and VM compatibility remain separate manual gates.
 
+The opt-in server heap gate uses the local `bin/empeira`, an isolated home and a
+synthetic 1200-resource Puppet catalog. It checks the running Java process arguments
+and actual container memory at 1536, 2048 and 4096 MiB, an explicit heap override,
+catalogs in PuppetDB, node/CA/database retention and unchanged `up`:
+
+```bash
+EMPEIRA_INTEGRATION=server-heap EMPEIRA_HEAP_RUNTIMES=podman bundle exec rspec spec/integration/server_heap_spec.rb
+```
+
+Repeat with `docker` on a capable host. This synthetic catalog does not reproduce
+the contributor's private catalog size or prove its previous OOM is resolved.
+
 Mark examples that need only temporary files with `:files_only`; they retain an
 isolated home but skip Git initialization and the project marker. Project behavior
 continues to use a real isolated Git repository. Syntax checks compile all Ruby
