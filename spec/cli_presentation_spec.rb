@@ -172,9 +172,13 @@ RSpec.describe Empeira::CLI::Presentation, :files_only do
     ['-r', fixture, File.expand_path('../bin/empeira', __dir__)]
   end
 
-  def read_terminal(reader)
+  def read_terminal(reader, lines:)
     result = +''
-    loop { result << reader.readpartial(4096) }
+    loop do
+      result << reader.readpartial(4096)
+      break if result.count("\n") >= lines
+    end
+    result.delete("\r")
   rescue EOFError, Errno::EIO
     result.delete("\r")
   end
@@ -187,8 +191,9 @@ RSpec.describe Empeira::CLI::Presentation, :files_only do
           RbConfig.ruby, arguments: [*arguments, 'node', 'list'], output: writer, error: writer,
                          environment: { 'TERM' => 'xterm', 'CI' => nil, 'NO_COLOR' => no_color }
         )
+        # Keep the slave open until all three short fixture rows are read; macOS flushes it on close.
+        text = Timeout.timeout(5) { read_terminal(reader, lines: records.size + 1) }
         writer.close
-        text = read_terminal(reader)
         expect(result).to be_success, text
         expect_node_columns(text)
         expect(text.include?("\e[32m")).to eq(no_color.nil?)
