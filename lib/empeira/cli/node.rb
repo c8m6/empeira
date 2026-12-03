@@ -77,12 +77,7 @@ module Empeira
 
       desc 'list', 'List workspace nodes and observed runtime state'
       def list
-        rows = application.nodes.list
-        say 'HOSTNAME PROVIDER RUNTIME OS/VERSION STATE PUPPET_EXIT NETWORK'
-        rows.each do |row|
-          say [row['hostname'], row['provider'], row['runtime'], "#{row['os']}/#{row['version']}",
-               row['state'], row['last_puppet_exit'] || '-', row['network'] || '-'].join(' ')
-        end
+        Presentation.new.nodes(application.nodes.list)
       end
     end
   end

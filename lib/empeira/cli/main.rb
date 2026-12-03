@@ -57,7 +57,7 @@ module Empeira
       desc 'status', 'Inspect workspace infrastructure without changing state'
       option :verify, type: :boolean, default: false, desc: 'Also verify live gateway and bridge policy'
       def status
-        application.infrastructure.status(verify: options[:verify]).each { |key, value| say "#{key}: #{value}" }
+        Presentation.new.status(application.infrastructure.status(verify: options[:verify]))
       end
 
       desc 'up', 'Ensure isolated workspace infrastructure'

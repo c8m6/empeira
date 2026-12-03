@@ -88,7 +88,29 @@ colors. Container and VM runs use the same policy. The progress display is suspe
 while Puppet streams its output and resumes on a fresh line afterward.
 
 `node list` reports observed runtime state and the last Puppet result without
-waiting for guest readiness. `node puppet` verifies node ownership, completed
+waiting for guest readiness. On interactive terminals it aligns the existing
+columns using the longest visible value in each column, without truncating long
+hostnames. Missing values appear as `-`; an empty list still prints the header.
+For example (shown without colors):
+
+```text
+HOSTNAME                                    PROVIDER   RUNTIME  OS/VERSION    STATE    PUPPET_EXIT  NETWORK
+demo.example.test                           container  podman   ubuntu/26.04  running  2            -
+a-much-longer-hostname-01.dev.example.test  vm         qemu     debian/12     stopped  6            reserved
+```
+
+State colors follow `status`: healthy states are green, stale or incomplete
+states are yellow, and failed, missing or stopped states are red. Unknown states
+remain neutral. Puppet detailed exit codes **0** (no changes) and **2** (changes)
+are green; **1**, **4**, **6** and other failure codes, including command/timeout
+or signal exits, are red. An absent Puppet result remains neutral.
+
+Colors use the same terminal policy as Puppet output. `NO_COLOR` retains the
+aligned interactive table while disabling its colors. Pipes and redirected
+output retain the original single-space column separators and contain no ANSI
+codes; no new runtime queries or readiness checks are performed for presentation.
+
+`node puppet` verifies node ownership, completed
 bootstrap and running state, then
 streams the agent immediately. Container access also verifies workspace network
 ownership and isolation, permitted attachments and SSH ports. It performs no

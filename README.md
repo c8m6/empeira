@@ -112,6 +112,24 @@ empeira destroy
 `status` reports observed resources. Use `empeira status --verify` when diagnosing
 live gateway firewall or Docker bridge drift.
 
+On interactive terminals, `status` aligns its keys and highlights healthy states
+in green, warnings in yellow and failures in red. `node list` aligns its existing
+columns and colors node states and Puppet results (0/2 succeed). Unknown values
+stay neutral. `NO_COLOR` disables colors while retaining alignment; pipes and
+redirected output preserve the original plain text and spacing. For example:
+
+```text
+Server:         running
+Control plane:  degraded
+Network policy: not checked; use empeira status --verify
+```
+
+Warnings include `stale`, `degraded`, `not checked`, incomplete/preparing nodes,
+unverified policy and unverifiable development-build requirements. Failures
+include `unhealthy`, `failed`, `missing`, `stopped`, incompatible requirements
+and unsafe isolation. Coloring changes presentation only; `status` still reports
+observations without reconciling infrastructure.
+
 `destroy` permanently removes the workspace's owned nodes, CA and database data.
 The control repository, module directory and shared image caches are preserved.
 Destroy works independently of release requirements and guest management versions.
