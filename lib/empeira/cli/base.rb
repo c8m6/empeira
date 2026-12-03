@@ -2,6 +2,7 @@
 
 require 'thor'
 require_relative 'progress'
+require_relative 'presentation'
 
 module Empeira
   module CLI
