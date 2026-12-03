@@ -10,7 +10,8 @@ module Empeira
       STARTUP_REQUIRED = %w[entrypoint arguments].freeze
       STARTUP = [*STARTUP_REQUIRED, 'eyaml_keys'].freeze
       PATHS = %w[puppetdb_config].freeze
-      FIELDS = { 'startup' => STARTUP, 'paths' => PATHS, 'environment_keys' => SEMANTICS }.freeze
+      FIELDS = { 'startup' => STARTUP, 'paths' => PATHS, 'environment_keys' => SEMANTICS,
+                 'java_arguments' => nil }.freeze
 
       def self.validate!(definition, path = 'server.runtime', effective: false)
         validate_definition!(definition, path, effective: effective)
@@ -20,6 +21,10 @@ module Empeira
         validate_fields!(definition, FIELDS.keys, location, effective: effective)
         definition.each do |key, value|
           child = "#{location}.#{key}"
+          if key == 'java_arguments'
+            JavaArguments.validate!(value, child)
+            next
+          end
           validate_fields!(value, FIELDS.fetch(key), child, effective: effective)
           validate_component!(key, value, child)
         end
@@ -72,18 +77,20 @@ module Empeira
       def self.resolve(config)
         definition = config.fetch('server').fetch('runtime')
         validate!(definition, effective: true)
-        new(definition)
+        new(definition, java_arguments: JavaArguments.resolve(config.fetch('server')))
       end
-      attr_reader :startup, :paths, :environment_keys
+      attr_reader :startup, :paths, :environment_keys, :java_arguments
 
-      def initialize(definition)
+      def initialize(definition, java_arguments:)
         @startup = definition.fetch('startup')
         @paths = definition.fetch('paths')
         @environment_keys = definition.fetch('environment_keys')
+        @java_arguments = java_arguments
       end
 
       def environment(values)
-        values.to_h { |semantic, value| [environment_keys.fetch(semantic.to_s), value] }
+        values.merge(java_args: java_arguments.join(' '))
+              .transform_keys { |semantic| environment_keys.fetch(semantic.to_s) }
       end
     end
   end

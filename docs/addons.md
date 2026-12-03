@@ -264,7 +264,7 @@ invoked from a subdirectory. No workspace infrastructure is created for an addon
 Context variables are omitted if a caller has no such context.
 
 The schema explicitly excludes `vm.console.root_password`, `eyaml.private_key`,
-`browser.start_url`, `server.runtime.startup.arguments`,
+`browser.start_url`, `server.runtime.startup.arguments`, `server.runtime.java_arguments`,
 `puppetdb.runtime.java_arguments`, `puppetdb.runtime.main_arguments`, and each
 additional container's `environment`, `command` and `configuration.content`.
 These include opaque content which may contain secrets under ordinary names; this

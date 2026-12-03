@@ -141,6 +141,7 @@ release version. A partial project mapping may omit it and inherit the default.
 | `requirements.empeira` | RubyGems requirement string, or `null` (default) |
 | `runtime.container_engine` | `podman` (default) or `docker` |
 | `server.runtime` | OpenVox startup defaults; optional startup, configuration path and environment-key overrides for compatible custom images |
+| `server.runtime.java_arguments` | `null` derives the JVM heap from `server.memory`; an explicit argument array replaces the automatic values |
 | `puppetdb.runtime` | OpenVoxDB process defaults; optional entrypoint, user, Java arguments, paths and environment key overrides for compatible custom images |
 | `images.server` | OpenVox Server OCI image by default; repository/tag, digest or exact reference |
 | `images.puppetdb` | OpenVoxDB OCI image by default; independent of the server image |
@@ -436,6 +437,47 @@ an Empeira content scan or admin API invalidation. A project timeout of `unlimit
 therefore stays unchanged in the checkout while the managed server uses zero.
 To verify it, run `puppet config print environment_timeout --section server
 --environment ENVIRONMENT` inside the server with the configured environment name.
+
+### Server JVM memory
+
+By default, `server.runtime.java_arguments: null` derives the maximum heap (`-Xmx`)
+as half of `server.memory` in MiB, rounded down. The initial heap (`-Xms`) is one
+third of that maximum, rounded down to at least 1 MiB. The default 1536 MiB limit
+therefore retains `-Xms256m -Xmx768m`. Limits of 2048, 4096, 8192 and 16384 MiB
+give maximum heaps of 1024, 2048, 4096 and 8192 MiB respectively. Half the container
+budget remains for Metaspace, thread stacks, native libraries and other process
+memory; JRuby also consumes heap. This is a conservative starting point, not a
+guarantee that every catalog fits.
+
+An explicit array replaces the automatic arguments completely, following the same
+configuration convention as `puppetdb.runtime.java_arguments`:
+
+```yaml
+server:
+  memory: 4096
+  runtime:
+    java_arguments: [-Xms512m, -Xmx2g, -XX:+UseG1GC]
+```
+
+Explicit arrays require exactly one maximum heap (`-Xmx` or `-XX:MaxHeapSize=`).
+The initial heap is optional. Heap sizes accept bytes or case-insensitive `k`, `m`
+and `g` suffixes, must be positive multiples of 1024 bytes, and must satisfy
+minimum <= initial <= maximum when specified. Duplicate heap settings, including
+aliases, are rejected. The maximum must be strictly below `server.memory`;
+when overriding, reserve sufficient additional memory for your actual workload.
+Other JVM options are passed through for the image's JVM to validate.
+
+Each array item must be one JVM option without whitespace or control characters;
+argument files are unsupported because they could conceal heap overrides. The
+existing `server.runtime.environment_keys.java_args` mapping receives the joined
+arguments (by default `OPENVOXSERVER_JAVA_ARGS`), including for custom images.
+The custom entrypoint must honor that mapping. No image defaults are appended.
+Do not put credentials in JVM arguments.
+
+`empeira config show` displays the effective array, including automatically
+derived values. Changing the heap arguments or memory budget marks the server
+definition stale. The next `up` replaces only the affected server, preserving
+nodes, CA, SSL and database volumes. An unchanged `up` reuses it.
 
 `puppetdb.runtime` holds the independent OpenVoxDB process contract. Custom
 images may override its executable, numeric user, Java and main arguments,

@@ -74,6 +74,7 @@ RSpec.describe Empeira::Addons::Environment do
                 'configuration' => { 'target' => '/etc/a', 'content' => { 'a' => 'hidden' } } }
     config = { 'vm' => { 'console' => { 'root_password' => 'hidden' } }, 'eyaml' => { 'private_key' => 'hidden' },
                'browser' => { 'start_url' => 'hidden' },
+               'server' => { 'runtime' => { 'java_arguments' => ['hidden'] } },
                'containers' => { 'additional' => [service] } }
     result = export(config)
     expect(result.values).not_to include('hidden')

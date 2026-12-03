@@ -44,6 +44,7 @@ module Empeira
 
       def effective(data)
         @schema.validate_effective!(data)
+        data.fetch('server').fetch('runtime')['java_arguments'] = Server::JavaArguments.resolve(data.fetch('server'))
         HieraMounts.new(config: data.fetch('hiera'), project: @project_path,
                         environment: data.dig('server', 'environment'))
         Eyaml.new(config: data.fetch('eyaml'), project: @project_path).mounts

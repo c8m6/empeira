@@ -13,6 +13,8 @@ modules:
 server:
   mounts: []
   runtime:
+    # null derives -Xmx from half of server.memory and -Xms from one third of that heap.
+    java_arguments: null
     startup:
       entrypoint: /container-entrypoint.sh
       arguments: [foreground]
