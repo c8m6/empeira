@@ -133,9 +133,15 @@ jobs:
           gh release create "$EMPEIRA_BUILD_VERSION" pkg/*.gem "${flags[@]}"
       - name: Verify the complete draft before immutable publication
         run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
-          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$EMPEIRA_BUILD_VERSION" > "$RUNNER_TEMP/tag-ref.json"
-          ruby script/release.rb verify-draft "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-ref.json"
+          for attempt in 1 2 3 4 5; do
+            if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json" &&
+               gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$EMPEIRA_BUILD_VERSION" > "$RUNNER_TEMP/tag-ref.json" &&
+               ruby script/release.rb verify-draft "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/tag-ref.json"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 5 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
       - name: Publish the complete draft
         run: gh release edit "$EMPEIRA_BUILD_VERSION" --draft=false
       - name: Verify published release and uploaded asset; fail closed on API errors
