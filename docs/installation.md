@@ -68,6 +68,9 @@ runtime:
 
 or once per command with `--container-engine docker`.
 
+On WSL2, Docker Desktop's WSL integration with a Linux engine 28 or newer can be
+used instead. In that case, do not install a second Docker daemon inside the distribution.
+
 ### VM prerequisites
 
 This section can be skipped if only container nodes are used, which is the default.
@@ -96,6 +99,10 @@ ls -l /dev/kvm
 sudo usermod -aG kvm "$USER"   # to add access; then relogin
 ```
 
+Group membership alone does not guarantee working acceleration. A missing KVM device needs
+virtualization enabled in firmware or, on WSL2, a suitable kernel and nested
+virtualization. Adding a group cannot fix that.
+
 With rootless Podman, VMs join the same isolated network as container nodes.
 That requires access to `/dev/net/tun` and `/dev/kvm` inside Podman's rootless
 network namespace. Both commands must succeed:
@@ -107,6 +114,7 @@ podman --remote=false unshare --rootless-netns test -w /dev/kvm
 
 With Docker, the engine must support `/dev/net/tun` and the `NET_ADMIN`
 capability for Empeira's small network helper container. Only IPv4 is supported.
+Go is not a host prerequisite; the network adapter ships with Empeira.
 
 ### WSL2 specifics
 
@@ -132,10 +140,12 @@ podman machine init    # once
 podman machine start
 ```
 
-Podman runs containers in its own Linux VM. That VM must be able to see the
-control repository; repositories in the home directory are shared by default.
-Docker Desktop with a Linux engine 28 or newer works as well; select it as shown
-in [Docker (alternative)](#container-engine-docker-alternative).
+Podman runs containers in its own Linux VM. That VM must be able to bind-mount
+both the control repository and Empeira's state directory. Paths in the home
+directory are shared by default; anything outside must be added to the machine's
+shared paths. Docker Desktop with a Linux engine 28 or newer works as well; select
+it as shown in [Docker (alternative)](#container-engine-docker-alternative). The
+same rule applies there: the paths on the Mac and inside the engine must match.
 
 For VM nodes, `brew install qemu xorriso` is needed. macOS uses Apple's HVF
 acceleration; Empeira fails if it is unavailable.
@@ -169,7 +179,18 @@ The Version can be checked with:
 empeira --version
 ```
 
-To update the gem installation, `empeira self-update` can be used.
+`empeira self-update` updates a gem installation to the latest **stable** release
+only. It does not install prereleases. To update a prerelease, run the install
+command again:
+
+```bash
+gem install --user-install empeira --pre
+```
+
+Inside a project, `empeira update all` runs `self-update` first, then
+`update images` and `update modules`. It stops at the first command that fails
+and returns that command's exit code. It only updates artifacts: nodes and
+services that are already running are not changed.
 
 The same gem is also attached to each
 [GitHub release](https://github.com/c8m6/empeira/releases); these can be installed
