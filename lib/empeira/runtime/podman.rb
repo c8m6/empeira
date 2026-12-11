@@ -54,6 +54,13 @@ module Empeira
         'podman'
       end
 
+      # SELinux confines the helper as container_t, which can neither read the user's temporary
+      # Puppetfile input nor write the module output. A shared label grants exactly these owned
+      # helper mounts; Podman skips relabeling on hosts without SELinux.
+      def update_helper_mount_options
+        ['relabel=shared']
+      end
+
       def info_arguments
         ['info', '--format', 'json']
       end
