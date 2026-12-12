@@ -42,11 +42,22 @@ RSpec.describe Empeira::Runtime::UpdateHelper do
         create = calls.first
         expect(create.each_cons(2).to_a).to include(['--network', engine == 'docker' ? 'bridge' : 'podman'])
         expect(create.join(' ')).not_to include('--dns', '--hostname', '.empeira.internal', 'SSH_AUTH_SOCK', '.ssh')
-        expect(create).to include("type=bind,src=#{File.realpath(input)}/Puppetfile,dst=/work/Puppetfile,readonly")
-        expect(create).to include("type=bind,src=#{File.realpath(output)},dst=/work/modules")
+        label = engine == 'podman' ? ',relabel=shared' : ''
+        expect(create).to include(
+          "type=bind,src=#{File.realpath(input)}/Puppetfile,dst=/work/Puppetfile#{label},readonly"
+        )
+        expect(create).to include("type=bind,src=#{File.realpath(output)},dst=/work/modules#{label}")
         expect(calls.last).to eq(['rm', '--force', '--volumes', 'owned-helper'])
         expect(@created).to be(false)
         expect(File.directory?(output)).to be(true)
+      end
+
+      it 'labels every helper bind mount for SELinux only with Podman' do
+        run_helper { nil }
+        create = calls.first
+        mounts = create.each_index.select { |index| create[index] == '--mount' }.map { |index| create[index + 1] }
+        expect(mounts.size).to eq(5)
+        expect(mounts.map { |mount| mount.include?(',relabel=shared') }).to all(be(engine == 'podman'))
       end
 
       it 'inherits only supplied user proxy variables without putting credentials in arguments' do

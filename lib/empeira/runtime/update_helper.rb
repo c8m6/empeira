@@ -65,7 +65,12 @@ module Empeira
                 'Update mount paths must not contain commas or newlines'
         end
 
-        "type=bind,src=#{File.realpath(source)},dst=#{target}#{',readonly' if readonly}"
+        ['type=bind', "src=#{File.realpath(source)}", "dst=#{target}", *update_helper_mount_options,
+         *('readonly' if readonly)].join(',')
+      end
+
+      def update_helper_mount_options
+        []
       end
 
       def verify_helper_network!(identity, id)

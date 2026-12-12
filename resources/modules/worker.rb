@@ -153,9 +153,11 @@ if $PROGRAM_NAME == __FILE__
       cause = cause.cause
     end
     exit 1
-  rescue StandardError, ScriptError
+  rescue StandardError, ScriptError => e
     # rubocop:disable-next Style/StderrPuts -- r10k sets $VERBOSE=nil; failure diagnostics must remain visible.
     $stderr.puts 'Puppetfile synchronization failed: installer input/output is unavailable or inconsistent'
+    # Keep the native cause, e.g. Errno::EACCES from a denied mount, visible for diagnosis.
+    $stderr.puts "#{e.class}: #{e.message}" # rubocop:disable Style/StderrPuts
     exit 1
   end
 end

@@ -101,6 +101,14 @@ RSpec.describe 'Puppetfile installer contract' do
     expect(result.stderr).to include('profile: cannot synchronize Git repository/ref')
   end
 
+  it 'reports the native cause when installer input is unavailable' do
+    work.mkpath
+    work.join('Puppetfile').write('')
+    result = run_worker('plan', { 'HOME' => work.to_s })
+    expect(result).not_to be_success
+    expect(result.stderr).to include('installer input/output is unavailable', 'Errno::ENOENT', 'request.json')
+  end
+
   it 'rejects syntax errors and custom install paths' do
     expect(install('mod (').stderr).to include('Invalid Puppetfile')
     expect(install("moduledir '../escape'\nmod 'fixture-sample', '1.0.0'").stderr).to include('normal environment')
