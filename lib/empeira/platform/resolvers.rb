@@ -67,9 +67,11 @@ module Empeira
         ''
       end
 
+      # The workspace gateway is IPv4-only, so discovered IPv6 resolvers are not reachable
+      # from nodes even when the host itself can use them (common with NetworkManager/RA).
       def reachable?(address)
         ip = IPAddr.new(address)
-        !ip.loopback? && !ip.link_local? && ip.to_i.positive?
+        ip.ipv4? && !ip.loopback? && !ip.link_local? && ip.to_i.positive?
       rescue IPAddr::InvalidAddressError
         false
       end
@@ -78,7 +80,8 @@ module Empeira
         result = addresses.select { |address| reachable?(address) }.uniq
         return result unless result.empty?
 
-        raise Error, 'No container-reachable DNS upstream found; configure dns.upstream.mode=explicit and servers'
+        raise Error,
+              'No container-reachable IPv4 DNS upstream found; configure dns.upstream.mode=explicit and IPv4 servers'
       end
     end
   end
