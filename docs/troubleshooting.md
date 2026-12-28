@@ -373,7 +373,10 @@ from that timeout alone whether a remote service, route or firewall caused it.
 to repair managed container routes and inspect the VM workspace NIC gateway.
 
 Gateway firewall drift or disabled forwarding is reported separately by the
-readiness probe. Failed apply stops/blocks the gateway; never attach a node to an
+readiness probe. Failed apply stops/blocks the gateway. The error shows the
+gateway helper's exit code, stdout and stderr, for example a denied read of
+`/empeira-gateway/gateway.json` or the failing `iptables` call. Container logs
+stay empty because the helper runs through `exec`. Never attach a node to an
 external runtime network as a workaround. Docker workspace bridge attachment
 errors require an accessible Linux-engine host namespace and an identifiable
 iptables backend. The helper changes only owned bridge rules. Do not disable the

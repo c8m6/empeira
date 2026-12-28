@@ -809,7 +809,9 @@ module Empeira
         result = @runtime.service_exec(resource, [Network::Gateway::EXECUTABLE, *arguments])
         return if result.success?
 
-        raise Error, 'Gateway firewall reconcile failed; workspace egress remains blocked'
+        details = Execution::Diagnostics.command(result, operation: "Gateway #{arguments.first}",
+                                                         tool: Network::Gateway::EXECUTABLE)
+        raise Error, "Gateway firewall reconcile failed; workspace egress remains blocked\n#{details}"
       end
 
       def attach_gateway(key)
