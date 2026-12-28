@@ -20,9 +20,9 @@ module Empeira
         ['status'] => ['--verify']
       }.tap { |commands| Immutable.deep_freeze(commands) }
       GLOBAL_OPTIONS = %w[--container-engine --help].freeze
-      NODE_OPTIONS = %w[--provider --os --version --memory --cpus].freeze
-      VALUE_OPTIONS = %w[--container-engine --provider --os --version --memory --cpus --user
-                         --identity --port --timeout --project-path].freeze
+      PUPPET_OPTIONS = %w[--tags --skip-tags].freeze
+      NODE_OPTIONS = (%w[--provider --os --version --memory --cpus] + PUPPET_OPTIONS).freeze
+      VALUE_OPTIONS = (NODE_OPTIONS + %w[--container-engine --user --identity --port --timeout --project-path]).freeze
 
       attr_reader :addon_completion
 
@@ -163,6 +163,7 @@ module Empeira
         result.push('--user', '--identity', '--port') if context == %w[node ssh]
         result << '--timeout' if context == %w[node exec]
         result << '--project-path' if [['destroy'], %w[node destroy]].include?(context)
+        result.concat(PUPPET_OPTIONS) if context == %w[node puppet]
         result.concat(NODE_OPTIONS) if context == %w[node run]
         result
       end

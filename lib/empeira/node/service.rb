@@ -15,8 +15,8 @@ module Empeira
                           build_info: build_info, progress: progress }
       end
 
-      def run(request)
-        provider(request.provider).run(request)
+      def run(request, **options)
+        provider(request.provider).run(request, **options)
       end
 
       %i[start stop inspect_resource shell console exec puppet logs].each do |operation|

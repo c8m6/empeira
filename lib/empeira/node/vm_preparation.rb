@@ -4,13 +4,13 @@ module Empeira
   module Node
     # rubocop:disable-next Metrics/ModuleLength -- VM creation and its ordered first-boot preparation are one workflow.
     module VMPreparation
-      def run(request)
+      def run(request, puppet: PuppetCommand.new)
         @created_vm = nil
         mutate do
           server = ready_server
           image, accelerator = preflight_vm(request)
           record, overlay, seed = prepare_vm_disk(request, image, accelerator)
-          provision_vm(record, overlay, seed, server)
+          provision_vm(record, overlay, seed, server, puppet)
           lifecycle_result(record.fetch('hostname'), :running, changed: true)
         rescue StandardError => e
           report_retained_vm(e)
@@ -19,14 +19,14 @@ module Empeira
 
       private
 
-      def provision_vm(record, overlay, seed, server)
+      def provision_vm(record, overlay, seed, server, puppet)
         packages = package_bootstrap(record)
         Network::Gateway.new(context: context, runtime: @runtime, state: @state, store: @store).phase(record,
                                                                                                       bootstrap: true)
         boot_vm(record, overlay, seed)
         @bootstrap_proxy.start(@state, @requirements, source: record.fetch('peer').fetch('ip')) if
           @requirements.required? || packages.required?
-        finish_vm(record, server, packages)
+        finish_vm(record, server, packages, puppet)
       ensure
         @bootstrap_proxy.cleanup(@state)
       end
@@ -82,7 +82,7 @@ module Empeira
       end
 
       # rubocop:disable-next Metrics/AbcSize, Metrics/MethodLength -- Retain ordered bootstrap, certificate and ready-state milestones around cancellable guest operations.
-      def finish_vm(record, server, packages)
+      def finish_vm(record, server, packages, puppet)
         @progress.stage(70, 'Installing/configuring Puppet agent...')
         prepare_agent(record, packages)
         reconcile_interfaces(record)
@@ -103,7 +103,7 @@ module Empeira
         @store.operation.attach(record)
         @progress.stage(95, 'Running Puppet...')
         InitialPuppetRuns.new(count: context.configuration.dig('node_defaults', 'puppet_runs'), progress: @progress)
-                         .run { puppet_run(record, initial: true) }
+                         .run { puppet_run(record, puppet, initial: true) }
       end
 
       # rubocop:disable-next Metrics/AbcSize, Metrics/MethodLength -- Preserve bootstrap cleanup before runtime activation.
@@ -155,10 +155,10 @@ module Empeira
                                  execute: ->(arguments) { @guest.run(record, arguments) })
       end
 
-      def puppet_run(record, initial: false)
+      def puppet_run(record, puppet, initial: false)
         reconcile_provider_fact(record)
         result = @progress.streaming do
-          @guest.stream(record, RuntimeProxy.command(context, PuppetCommand.arguments))
+          @guest.stream(record, RuntimeProxy.command(context, puppet.arguments))
         end
         record_completion(record, result)
         return result if initial || [0, 2].include?(result.exit_status)

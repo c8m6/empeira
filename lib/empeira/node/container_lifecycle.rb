@@ -50,14 +50,14 @@ module Empeira
                                     progress: @progress).node(name)
       end
 
-      def puppet(name:)
+      def puppet(name:, puppet: PuppetCommand.new)
         mutate(availability: false) do
           record = fetch(name)
           require_provisioned!(record)
           resource = running(record)
           ready_network!
           @progress.stage(30, 'Running Puppet agent...')
-          agent_run(resource, record)
+          agent_run(resource, record, puppet)
         end
       end
 
@@ -133,11 +133,11 @@ module Empeira
         raise Error, 'Node bootstrap is incomplete; inspect logs or shell, then destroy and recreate the node'
       end
 
-      def agent_run(resource, record, initial: false)
+      def agent_run(resource, record, puppet, initial: false)
         require_provisioned!(record)
         reconcile_provider_fact(resource, record)
         result = @progress.streaming do
-          arguments = RuntimeProxy.command(context, PuppetCommand.arguments)
+          arguments = RuntimeProxy.command(context, puppet.arguments)
           initial ? @runtime.diagnostic_exec(resource, arguments) : @runtime.stream_service(resource, arguments)
         end
         record_completion(record, result)

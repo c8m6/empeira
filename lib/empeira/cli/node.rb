@@ -20,6 +20,12 @@ module Empeira
         raise SystemExit, result.exit_status
       end
 
+      def self.puppet_options
+        # Thor treats --skip-* string options as negations and leaves their value unconsumed.
+        option :tags, type: :array, banner: 'TAGS', desc: 'Apply resources matching any tag (comma-separated)'
+        option :skip_tags, type: :array, banner: 'TAGS', desc: 'Skip resources matching any tag (comma-separated)'
+      end
+
       desc 'run HOSTNAME', 'Create a container or VM node and run its agent'
       option :provider, type: :string, default: 'container', enum: Empeira::Node.registry.names,
                         desc: 'Node provider (default: container)'
@@ -27,9 +33,18 @@ module Empeira
       option :version, type: :string, desc: 'Operating system version'
       option :memory, type: :string, desc: 'Memory in MiB (positive integer)'
       option :cpus, type: :string, desc: 'CPU count (positive integer)'
+      puppet_options
       def run_node(hostname)
         progressing('Preparing node...', node: true) do |app|
-          app.run_node(hostname: hostname, provider: options[:provider])
+          app.run_node(hostname: hostname, provider: options[:provider], puppet: puppet_command)
+        end
+      end
+
+      desc 'puppet HOSTNAME', 'Run the Puppet agent on an existing node'
+      puppet_options
+      def puppet(hostname)
+        progressing('Puppet node...') do |app|
+          app.nodes.puppet(name: hostname, puppet: puppet_command)
         end
       end
 
@@ -44,6 +59,19 @@ module Empeira
       end
 
       no_commands do
+        def puppet_command
+          Empeira::Node::PuppetCommand.new(tags: tag_option(:tags), skip_tags: tag_option(:skip_tags))
+        end
+
+        def tag_option(key)
+          return unless options.key?(key)
+
+          values = options[key]
+          return values.first if values&.one?
+
+          raise Error, "--#{key.to_s.tr('_', '-')} expects one comma-separated list of Puppet tags"
+        end
+
         def ssh_port
           return unless options[:port]
 
@@ -53,7 +81,7 @@ module Empeira
         end
       end
 
-      %w[start stop destroy shell console puppet logs].each do |operation|
+      %w[start stop destroy shell console logs].each do |operation|
         descriptions = { 'shell' => 'Open an interactive root terminal (runtime exec or VM VirtIO PTY)',
                          'console' => 'Attach to the private VM serial console; Ctrl+] detaches',
                          'destroy' => 'Remove an owned node without version or guest-access requirements' }
