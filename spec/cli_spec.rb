@@ -179,6 +179,38 @@ RSpec.describe Empeira::CLI::Main do
                            '--memory', '2048', '--cpus', '4'])
   end
 
+  it 'passes both Puppet tag options to initial and explicit runs' do
+    service = instance_double(Empeira::Node::Service)
+    allow(Empeira::Node::Service).to receive(:new).and_return(service)
+    expect(service).to receive(:run) do |request, puppet:|
+      expect(request.hostname).to eq('web1')
+      expect(puppet.arguments.last(2)).to eq(%w[--skip_tags profile::users,profile::certificates])
+    end
+    expect(service).to receive(:puppet) do |name:, puppet:|
+      expect(name).to eq('web1')
+      expect(puppet.arguments.last(4)).to eq(%w[--tags profile::web --skip_tags profile::users])
+    end
+    described_class.start(%w[node run web1 --skip-tags profile::users,profile::certificates])
+    described_class.start(%w[node puppet web1 --tags=profile::web --skip-tags profile::users])
+  end
+
+  %w[run puppet].each do |command|
+    it "documents both filters and rejects invalid tag lists before node #{command}" do
+      expect(cli('node', 'help', command).stdout).to include('--tags', '--skip-tags')
+      result = cli('node', command, 'web1', '--tags', 'profile::web,,file')
+      expect(result.exit_status).to eq(1)
+      expect(result.stderr).to include('--tags expects a comma-separated list')
+    end
+  end
+
+  %w[--tags --skip-tags].each do |option|
+    it "rejects a missing #{option} value instead of running an unfiltered catalog" do
+      result = cli('node', 'puppet', 'web1', option)
+      expect(result.exit_status).to eq(1)
+      expect(result.stderr).to include(option)
+    end
+  end
+
   it 'rejects the removed per-node Internet switches' do
     %w[--internet --no-internet].each do |option|
       result = cli('node', 'run', 'host1', option)

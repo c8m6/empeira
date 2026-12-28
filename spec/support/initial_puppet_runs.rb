@@ -42,6 +42,35 @@ RSpec.shared_examples 'initial Puppet runs' do
     progress.run('Preparing node...') { provider.run(request) }
   end
 
+  it 'applies both filters to every initial run and keeps later calls independent' do
+    provider, progress = sequence_provider(4)
+    commands = []
+    executor, method = if request.provider == 'container'
+                         [runtime, :stream_service]
+                       else
+                         [provider.instance_variable_get(:@guest), :stream]
+                       end
+    capture = lambda do |_target, argv|
+      commands << argv
+      next_puppet_result
+    end
+    allow(executor).to receive(method, &capture)
+    allow(runtime).to receive(:diagnostic_exec, &capture) if request.provider == 'container'
+    initial = Empeira::Node::PuppetCommand.new(tags: 'profile::web', skip_tags: 'profile::users,file')
+    progress.run('Preparing node...') { provider.run(request, puppet: initial) }
+    expect(commands.size).to eq(4)
+    expect(commands).to all(eq(Empeira::Node::RuntimeProxy.command(app.context, initial.arguments)))
+    expect(store.load.to_s).not_to include('profile::web', 'profile::users')
+
+    single = Empeira::Node::PuppetCommand.new(tags: 'service')
+    provider.puppet(name: request.hostname, puppet: single)
+    provider.puppet(name: request.hostname)
+    expect(commands.size).to eq(6)
+    expect(commands.last(2)).to eq([single, Empeira::Node::PuppetCommand.new].map do |command|
+      Empeira::Node::RuntimeProxy.command(app.context, command.arguments)
+    end)
+  end
+
   it 'runs once by default and records its final detailed exit code' do
     provider, progress = sequence_provider
     @puppet_results = [2]

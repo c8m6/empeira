@@ -28,7 +28,7 @@ module Empeira
       end
 
       # rubocop:disable-next Metrics/AbcSize, Metrics/MethodLength -- Verify retired certificate ownership before the existing enrollment transaction.
-      def run(request)
+      def run(request, puppet: PuppetCommand.new)
         mutate do
           @progress.stage(10, 'Checking control plane and reserving hostname...')
           server = ready_server
@@ -47,7 +47,7 @@ module Empeira
           @store.operation.attach(record)
           @progress.stage(85, 'Running Puppet agent...')
           InitialPuppetRuns.new(count: context.configuration.dig('node_defaults', 'puppet_runs'), progress: @progress)
-                           .run { agent_run(resource, record, initial: true) }
+                           .run { agent_run(resource, record, puppet, initial: true) }
           lifecycle_result(record['hostname'], :running, changed: true)
         end
       end

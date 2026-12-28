@@ -54,11 +54,11 @@ module Empeira
                                     progress: @progress).node(name)
       end
 
-      def puppet(name:)
+      def puppet(name:, puppet: PuppetCommand.new)
         mutate(availability: false) do
           record = running_vm(name)
           @progress.stage(30, 'Running Puppet in VM...')
-          puppet_run(record)
+          puppet_run(record, puppet)
         end
       end
 
