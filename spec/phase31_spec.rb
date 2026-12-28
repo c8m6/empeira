@@ -40,6 +40,47 @@ RSpec.describe 'Phase 3.1 operational contracts' do
     expect(resolver.resolve('mode' => 'explicit', 'servers' => ['10.9.8.7'])).to eq(['10.9.8.7'])
   end
 
+  it 'ignores discovered IPv6 resolvers because the workspace gateway is IPv4-only' do
+    reader = double('resolver files')
+    allow(reader).to receive(:read).with('/etc/resolv.conf').and_return("nameserver 127.0.0.53\n")
+    allow(reader).to receive(:read).with('/run/systemd/resolve/resolv.conf')
+                                   .and_return("nameserver 2001:db8::53\nnameserver 10.1.2.3\nnameserver fe80::1\n")
+    resolver = Empeira::Platform::Resolvers.new(platform: Empeira::Platform::Facts.new(host_os: 'linux'),
+                                                runner: instance_double(Empeira::Execution::Runner), reader: reader)
+    upstreams = resolver.resolve('mode' => 'host')
+    expect(upstreams).to eq(['10.1.2.3'])
+    expect do
+      Empeira::Network::Gateway.plan(state: { 'peer_network' => { 'subnet' => '10.179.19.0/24' } },
+                                     resolved: instance_double(Empeira::Network::DirectEgress::Resolved, entries: []),
+                                     upstreams: upstreams, routes: resolver.routes)
+    end.not_to raise_error
+
+    allow(reader).to receive(:read).with('/etc/resolv.conf').and_return("nameserver 2001:db8::53\n")
+    expect(resolver.resolve('mode' => 'host')).to eq(['10.1.2.3'])
+
+    allow(reader).to receive(:read).with('/run/systemd/resolve/resolv.conf').and_return("nameserver 2001:db8::53\n")
+    expect { resolver.resolve('mode' => 'host') }.to raise_error(Empeira::Error, /IPv4 DNS upstream.*dns.upstream/)
+  end
+
+  it 'ignores IPv6 resolvers and IPv6-only split DNS routes on macOS' do
+    runner = instance_double(Empeira::Execution::Runner)
+    output = <<~DNS
+      resolver #1
+        nameserver[0] : 2001:db8::1
+        nameserver[1] : 10.0.0.1
+      resolver #2
+        domain : v6only.example
+        nameserver[0] : 2001:db8::2
+    DNS
+    allow(runner).to receive(:run).and_return(Empeira::Execution::Result.new(
+                                                stdout: output, stderr: '', exit_status: 0, timed_out: false
+                                              ))
+    resolver = Empeira::Platform::Resolvers.new(platform: Empeira::Platform::Facts.new(host_os: 'darwin'),
+                                                runner: runner)
+    expect(resolver.resolve('mode' => 'host')).to eq(['10.0.0.1'])
+    expect(resolver.routes).to eq({})
+  end
+
   it 'uses macOS resolver discovery through the central runner' do
     runner = instance_double(Empeira::Execution::Runner)
     result = Empeira::Execution::Result.new(stdout: "nameserver[0] : 10.2.3.4\n", stderr: '', exit_status: 0,

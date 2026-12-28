@@ -277,8 +277,9 @@ dns:
 
 Linux/WSL2 reads the host resolver configuration, including systemd-resolved's
 upstream file when needed. macOS reads `scutil --dns` and keeps per-domain routes.
-Unusable loopback/link-local resolvers fail with instructions for an explicit
-reachable IPv4 override. There is no public fallback resolver.
+The workspace gateway is IPv4-only, so discovered IPv6 resolvers are ignored, as are
+loopback and link-local resolvers. If no usable IPv4 resolver remains, `up` fails with
+instructions for an explicit reachable IPv4 override. There is no public fallback resolver.
 
 ```yaml
 dns:
