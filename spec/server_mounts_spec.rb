@@ -153,7 +153,13 @@ RSpec.describe Empeira::Configuration::ServerMounts do
       success = Empeira::Execution::Result.new(stdout: '', stderr: '', exit_status: 0, timed_out: false)
       expect(runner).to receive(:run).with(engine, arguments: satisfy { |arguments|
         mounts = arguments.each_cons(2).filter_map { |flag, mount| mount if flag == '--mount' }
-        mounts == definition.options.fetch('mounts') &&
+        # Podman relabels only owned state mounts and runs a server with user content unlabeled.
+        state = Regexp.escape(value.context.locations.state.to_s)
+        expected = definition.options.fetch('mounts').map do |mount|
+          engine == 'podman' ? mount.sub(%r{(src=#{state}/[^,]*,dst=[^,]+)}, '\\1,relabel=shared') : mount
+        end
+        mounts == expected &&
+          (engine == 'docker' || arguments.each_cons(2).include?(['--security-opt', 'label=disable'])) &&
           mounts.last(2) == ["type=bind,src=#{File.realpath(@directory)}/artifacts,dst=/srv/puppet-artifacts,readonly",
                              "type=bind,src=#{File.realpath(@directory)}/artifacts,dst=/srv/writable"]
       }, timeout: anything).and_return(success)

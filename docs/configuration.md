@@ -271,6 +271,8 @@ The runtime must be able to see the canonical host path, including when its engi
 runs in a VM. Empeira checks mounted visibility using the existing mount probe.
 This interface accepts no named volumes, tmpfs, device/runtime-socket mounts,
 propagation flags, SELinux options or arbitrary Docker/Podman mount strings.
+Empeira chooses SELinux handling itself. On Podman, a server with these mounts runs
+without label separation, so Empeira does not relabel the mounted host data.
 
 The mounts belong exclusively to `server.empeira.internal`. For example, a manifest
 can use `file('/srv/puppet-artifacts/banner.txt')` during catalog compilation to
