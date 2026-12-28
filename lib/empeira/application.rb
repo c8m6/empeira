@@ -52,9 +52,9 @@ module Empeira
                         ssh_preferences: @ssh_preferences)
     end
 
-    def run_node(hostname:, provider:)
+    def run_node(hostname:, provider:, puppet: Node::PuppetCommand.new)
       request = Node::RunRequest.from_config(hostname: hostname, provider: provider, config: context.configuration)
-      nodes.run(request)
+      nodes.run(request, puppet: puppet)
     end
 
     private

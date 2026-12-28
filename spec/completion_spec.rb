@@ -16,6 +16,15 @@ RSpec.describe Empeira::Completion::Catalog do
     expect(catalog.candidates(%w[config show --pr], 2)).to be_empty
   end
 
+  it 'offers tag filters only on agent commands and consumes their values' do
+    %w[run puppet].each do |command|
+      expect(catalog.candidates(['node', command, 'web1', '--'], 3)).to include('--tags', '--skip-tags')
+      expect(catalog.candidates(['node', command, 'web1', '--tags', ''], 4)).to be_empty
+      expect(catalog.candidates(['node', command, 'web1', '--skip-tags', 'file', '--t'], 5)).to eq(['--tags'])
+    end
+    expect(catalog.candidates(%w[node start web1 --], 3)).not_to include('--tags', '--skip-tags')
+  end
+
   it 'completes infrastructure and update commands without executing runtimes' do
     expect(catalog.candidates([''], 0)).to include('up', 'down', 'self-update')
     expect(catalog.candidates(['update', ''], 1)).to include(*Empeira::Updates::Service::TARGETS)
@@ -141,6 +150,7 @@ RSpec.describe Empeira::Completion::Catalog do
     expect { Empeira::Configuration::Loader::CLI_PATHS.first << 'unwanted' }.to raise_error(FrozenError)
   end
   {
+    ['--skip-t'] => '--skip-tags',
     ['--provider=con'] => '--provider=container',
     ['--provider', '=', 'con'] => 'container',
     ['--provider=', 'v'] => 'vm'

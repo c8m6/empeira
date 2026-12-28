@@ -83,8 +83,21 @@ RSpec.describe 'Real container nodes', :integration do
         expect { current.infrastructure.down }.to raise_error(Empeira::Error, /Nodes exist/)
         current.nodes.destroy(name: 'test-node')
         expect(current.nodes.list).to be_empty
-        current.run_node(hostname: 'test-node', provider: 'container')
-        expect(node(current)['id']).not_to eq(resource['id'])
+        File.write(File.join(project, 'manifests/site.pp'), <<~PUPPET)
+          file { '/tmp/empeira-web': content => 'web', tag => 'profile::web' }
+          file { '/tmp/empeira-users': content => 'users', tag => 'profile::users' }
+        PUPPET
+        skip_users = Empeira::Node::PuppetCommand.new(skip_tags: 'profile::users')
+        current.run_node(hostname: 'test-node', provider: 'container', puppet: skip_users)
+        replacement = node(current)
+        expect(replacement['id']).not_to eq(resource['id'])
+        expect(runtime.service_exec(replacement, %w[cat /tmp/empeira-web]).stdout).to eq('web')
+        expect(runtime.service_exec(replacement, %w[test ! -e /tmp/empeira-users])).to be_success
+        web_only = Empeira::Node::PuppetCommand.new(tags: 'profile::web')
+        expect(current.nodes.puppet(name: 'test-node', puppet: web_only).exit_status).to eq(0)
+        expect(runtime.service_exec(replacement, %w[test ! -e /tmp/empeira-users])).to be_success
+        expect(current.nodes.puppet(name: 'test-node').exit_status).to eq(2)
+        expect(runtime.service_exec(replacement, %w[cat /tmp/empeira-users]).stdout).to eq('users')
         current.nodes.destroy(name: 'test-node')
         current.infrastructure.down
         current.infrastructure.up

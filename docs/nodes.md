@@ -124,6 +124,25 @@ The retired public certificate fingerprint remains in workspace inventory; creat
 the same hostname later cleans only its matching CA identity before enrollment.
 Whole-workspace `destroy` removes the CA together with nodes.
 
+## Filter Puppet resources by tag
+
+On container and VM nodes, use `--tags` to apply resources matching any listed
+tag and `--skip-tags` to exclude matching resources. Supply one comma-separated
+list per option. If both match a resource, Puppet skips it.
+
+```console
+empeira node run web1 --skip-tags profile::users,profile::certificates
+empeira node run web2 --provider vm --tags profile::web
+empeira node puppet web1 --tags profile::web --skip-tags profile::users
+empeira node puppet web1
+```
+
+Empeira passes the filters to the agent as `--tags` and `--skip_tags`.
+The server still compiles the full catalog. Filtering can leave dependencies
+unapplied. On `node run` the same filters apply to every initial run configured
+by `node_defaults.puppet_runs`. They are never saved. The last example runs
+the agent once without either filter.
+
 ## Environment cache and live code
 
 Managed servers enforce native `[server] environment_timeout = 0` before startup
