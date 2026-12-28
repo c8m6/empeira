@@ -740,6 +740,9 @@ module Empeira
       rescue StandardError
         resource = @observed['gateway']
         @runtime.stop_service(resource) if resource
+        # Failure recovery must observe the stopped gateway, not the earlier snapshot; otherwise
+        # its lockdown targets a stopped container and replaces the original error.
+        @service_snapshot&.delete('gateway')
         raise
       end
 

@@ -410,6 +410,41 @@ RSpec.describe Empeira::ControlPlane::Controller do
     expect(runtime.services.fetch('gateway').fetch('state')).to eq('stopped')
   end
 
+  it 'keeps the original gateway apply failure when recovery observes the stopped gateway' do
+    plane = controller
+    mutate(plane, :up)
+    gateway = Empeira::Network::Gateway::EXECUTABLE
+    live = runtime.services.fetch('gateway')
+    copy = ->(resource) { resource && Marshal.load(Marshal.dump(resource)) }
+    # The native runtime returns point-in-time inspections and stopping does not change them.
+    allow(runtime).to receive(:inspect_service).and_wrap_original do |original, *args, **options|
+      copy.call(original.call(*args, **options))
+    end
+    allow(runtime).to receive(:inspect_services).and_wrap_original do |original, *args, **options|
+      original.call(*args, **options).transform_values(&copy)
+    end
+    allow(runtime).to receive(:stop_service) { |resource|
+      runtime.calls << [:stop, resource.fetch('id')]
+      live['state'] = 'stopped' if live.fetch('id') == resource.fetch('id')
+    }
+    allow(runtime).to receive(:service_exec).and_wrap_original do |original, resource, arguments, **options|
+      if arguments.first == gateway && live.fetch('state') != 'running'
+        Empeira::Execution::Result.new(stdout: '', exit_status: 255, timed_out: false,
+                                       stderr: 'Error: can only create exec sessions on running containers')
+      elsif arguments == [gateway, 'apply', '/empeira-gateway/gateway.json']
+        Empeira::Execution::Result.new(stdout: '', exit_status: 1, timed_out: false,
+                                       stderr: "Permission denied @ rb_sysopen - /empeira-gateway/gateway.json\n")
+      else
+        original.call(resource, arguments, **options)
+      end
+    end
+    expect { mutate(controller, :up) }.to raise_error(Empeira::Error) { |error|
+      expect(error.message).to include('Operation: Gateway apply', 'Permission denied @ rb_sysopen')
+      expect(error.message).not_to include('exec sessions')
+    }
+    expect(live.fetch('state')).to eq('stopped')
+  end
+
   it 'verifies policy explicitly while keeping ordinary status free of diagnostic helpers' do
     plane = controller
     mutate(plane, :up)
