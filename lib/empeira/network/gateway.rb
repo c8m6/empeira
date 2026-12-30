@@ -75,7 +75,6 @@ module Empeira
       end
 
       # Bootstrap exclusion is changed inside the gateway, before a new node starts.
-      # rubocop:disable-next Metrics/AbcSize -- Serialize native firewall changes together with their fresh generated policy.
       def phase(record, bootstrap:)
         @store.resource_lock('gateway-policy').synchronize do
           @store.operation&.check!
@@ -86,12 +85,19 @@ module Empeira
           raise Error, 'Gateway is unavailable; run empeira up' unless resource && resource['state'] == 'running'
 
           ip = record.dig('peer', 'ip') || record.dig('definition', 'ip')
-          result = @runtime.service_exec(resource, [EXECUTABLE, bootstrap ? 'block' : 'unblock', ip])
-          raise Error, 'Gateway bootstrap firewall reconcile failed' unless result.success?
-
+          exclude(resource, bootstrap ? 'block' : 'unblock', ip)
           update_phase_plan(ip, bootstrap: bootstrap, state: current)
         end
       end
+
+      def exclude(resource, operation, ip)
+        result = @runtime.service_exec(resource, [EXECUTABLE, operation, ip])
+        return if result.success?
+
+        details = Execution::Diagnostics.command(result, operation: "Gateway #{operation}", tool: EXECUTABLE)
+        raise Error, "Gateway bootstrap firewall reconcile failed\n#{details}"
+      end
+      private :exclude
     end
   end
 end
