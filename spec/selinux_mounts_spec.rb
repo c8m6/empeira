@@ -90,8 +90,8 @@ RSpec.describe Empeira::Runtime::SelinuxMounts do
 
   it 'never rewrites option-like image commands or treats them as explicit security options' do
     command = ['--mount', "type=bind,src=#{state},dst=/data", '--security-opt', 'label=custom']
-    arguments = service_arguments('podman', ["type=bind,src=#{repository},dst=/data"], key: 'server',
-                                            command: command)
+    mount = "type=bind,src=#{repository},dst=/data"
+    arguments = service_arguments('podman', [mount], key: 'server', command: command)
     expect(arguments.last(command.size)).to eq(command)
     expect(security_options(arguments.take(arguments.size - command.size))).to include('label=disable')
   end
