@@ -148,6 +148,7 @@ RSpec.describe Empeira::Configuration::ServerMounts do
     it "passes structured bind mounts as individual arguments to #{engine}" do
       value = plan([entry, entry.merge('target' => '/srv/writable', 'readonly' => false)])
       definition = value.definitions.fetch('server')
+      value.environment.prepare
       FileUtils.mkdir_p(value.files.directory)
       value.files.write('server-puppetdb.conf', 'fixture')
       runner = instance_double(Empeira::Execution::Runner)
