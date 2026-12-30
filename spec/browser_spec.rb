@@ -93,8 +93,10 @@ RSpec.describe Empeira::ControlPlane::Browser do
       definitions.each_value do |definition|
         arguments = Empeira::Runtime::ServiceArguments.new(definition).build
         # Podman adds only the SELinux mount labeling covered by selinux_mounts_spec.
-        arguments = Empeira::Runtime::SelinuxMounts.new(state_root: context.locations.state).apply(arguments) if
-          engine == 'podman'
+        if engine == 'podman'
+          arguments = Empeira::Runtime::SelinuxMounts.new(state_root: context.locations.workspace(context.workspace))
+                                                     .apply(arguments, service_key: definition.key)
+        end
         result = Empeira::Execution::Result.new(stdout: '', stderr: '', exit_status: 0, timed_out: false)
         expect(context_runner).to receive(:run).with(engine, arguments: arguments, timeout: 30).and_return(result)
         allow(runtime).to receive(:inspect_service).with(definition).and_return({})

@@ -61,10 +61,10 @@ module Empeira
         ['relabel=shared']
       end
 
-      # Owned state mounts receive a shared SELinux label; services that also read user-owned
-      # content run without label separation. See SelinuxMounts.
+      # Label only this workspace; allow foreign mounts only in the designated system services.
       def create_service_arguments(definition)
-        SelinuxMounts.new(state_root: context.locations.state).apply(super)
+        SelinuxMounts.new(state_root: context.locations.workspace(definition.workspace))
+                     .apply(super, service_key: definition.key)
       end
       private :create_service_arguments
 

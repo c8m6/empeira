@@ -5,21 +5,20 @@ require 'pathname'
 module Empeira
   module Runtime
     # SELinux confines rootless Podman services as container_t, which can read neither Empeira's
-    # state files nor user content with its original host labels (for example user_home_t or
-    # etc_t). Bind mounts below Empeira's own state root receive a shared label. A container that
-    # also mounts content Empeira does not own, such as the control repository, Hiera
-    # repositories, EYAML keys or installed helper resources, runs without label separation
-    # instead, so Empeira never rewrites the labels of that content. Podman ignores both options
-    # on hosts without SELinux.
+    # state files nor user content with its original host labels. Existing bind sources inside
+    # the current workspace receive a shared label. Only built-in services that require foreign
+    # files may run without label separation; other services retain their confinement.
+    # Podman ignores both options on hosts without SELinux.
     class SelinuxMounts
       RELABEL = 'relabel=shared'
       DISABLE = 'label=disable'
+      FOREIGN_MOUNT_SERVICES = %w[server puppetdb browser-ui].freeze
 
       def initialize(state_root:)
         @state_root = canonical(state_root)
       end
 
-      def apply(arguments)
+      def apply(arguments, service_key:)
         foreign = false
         result = arguments.each_cons(2).with_index.each_with_object(arguments.dup) do |((flag, value), index), copy|
           next unless flag == '--mount' && bind?(value)
@@ -30,7 +29,7 @@ module Empeira
             foreign = true
           end
         end
-        foreign ? disable_labels(result) : result
+        foreign && FOREIGN_MOUNT_SERVICES.include?(service_key) ? disable_labels(result) : result
       end
 
       private
@@ -70,7 +69,7 @@ module Empeira
       def canonical(path)
         Pathname.new(path).realpath
       rescue SystemCallError
-        Pathname.new(File.expand_path(path)).cleanpath
+        nil
       end
     end
   end

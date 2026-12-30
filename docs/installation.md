@@ -55,12 +55,14 @@ CPU limits Empeira sets on every service, and it is required for
 distributions use cgroup v2 by default.
 
 On SELinux hosts (Fedora, RHEL and derivatives), rootless Podman confines services
-as `container_t`. Empeira mounts its own workspace state with `relabel=shared`. The
-puppet server and PuppetDB also read user-owned content: the control repo, Hiera
-repositories, EYAML keys and installed helper resources. These run with
-`label=disable`, so Empeira never relabels files it does not own. Keep SELinux
-enforcing; no `containers.conf` change is needed. Without SELinux, Podman ignores
-both options.
+as `container_t`. Empeira mounts existing files in the current workspace state with
+`relabel=shared`. Only the Puppet server, PuppetDB frontend and browser UI relay
+may run with `label=disable` when they mount external files, such as the control
+repo, Hiera repositories, EYAML keys or installed helper scripts. This removes
+SELinux label separation for those containers, but not rootless operation or
+network isolation. Other services retain label separation. Keep SELinux enforcing;
+no global `containers.conf` change is needed. Without SELinux, Podman ignores both
+options.
 
 ### Container engine: Docker (alternative)
 
