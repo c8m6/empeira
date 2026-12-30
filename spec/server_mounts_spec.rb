@@ -148,12 +148,21 @@ RSpec.describe Empeira::Configuration::ServerMounts do
     it "passes structured bind mounts as individual arguments to #{engine}" do
       value = plan([entry, entry.merge('target' => '/srv/writable', 'readonly' => false)])
       definition = value.definitions.fetch('server')
+      value.environment.prepare
+      FileUtils.mkdir_p(value.files.directory)
+      value.files.write('server-puppetdb.conf', 'fixture')
       runner = instance_double(Empeira::Execution::Runner)
       runtime = Empeira::Runtime.registry.build(engine, context: value.context, runner: runner)
       success = Empeira::Execution::Result.new(stdout: '', stderr: '', exit_status: 0, timed_out: false)
       expect(runner).to receive(:run).with(engine, arguments: satisfy { |arguments|
         mounts = arguments.each_cons(2).filter_map { |flag, mount| mount if flag == '--mount' }
-        mounts == definition.options.fetch('mounts') &&
+        # Podman relabels only owned state mounts and runs a server with user content unlabeled.
+        state = Regexp.escape(value.context.locations.state.to_s)
+        expected = definition.options.fetch('mounts').map do |mount|
+          engine == 'podman' ? mount.sub(%r{(src=#{state}/[^,]*,dst=[^,]+)}, '\\1,relabel=shared') : mount
+        end
+        mounts == expected &&
+          (engine == 'docker' || arguments.each_cons(2).include?(['--security-opt', 'label=disable'])) &&
           mounts.last(2) == ["type=bind,src=#{File.realpath(@directory)}/artifacts,dst=/srv/puppet-artifacts,readonly",
                              "type=bind,src=#{File.realpath(@directory)}/artifacts,dst=/srv/writable"]
       }, timeout: anything).and_return(success)

@@ -54,6 +54,16 @@ CPU limits Empeira sets on every service, and it is required for
 `node_defaults.init: systemd`. Current Ubuntu, Debian, Fedora and Arch-based
 distributions use cgroup v2 by default.
 
+On SELinux hosts (Fedora, RHEL and derivatives), rootless Podman confines services
+as `container_t`. Empeira mounts existing files in the current workspace state with
+`relabel=shared`. Only the Puppet server, PuppetDB frontend and browser UI relay
+may run with `label=disable` when they mount external files, such as the control
+repo, Hiera repositories, EYAML keys or installed helper scripts. This removes
+SELinux label separation for those containers, but not rootless operation or
+network isolation. Other services retain label separation. Keep SELinux enforcing;
+no global `containers.conf` change is needed. Without SELinux, Podman ignores both
+options.
+
 ### Container engine: Docker (alternative)
 
 Docker Engine 28 or newer also works. It can be installed with Docker's official guide for
