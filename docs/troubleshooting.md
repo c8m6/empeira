@@ -373,11 +373,23 @@ from that timeout alone whether a remote service, route or firewall caused it.
 to repair managed container routes and inspect the VM workspace NIC gateway.
 
 Gateway firewall drift or disabled forwarding is reported separately by the
-readiness probe. Failed apply stops/blocks the gateway; never attach a node to an
+readiness probe. Failed apply stops/blocks the gateway. The error shows the
+gateway helper's exit code, stdout and stderr, for example a denied read of
+`/empeira-gateway/gateway.json` or the failing `iptables` call. Container logs
+stay empty because the helper runs through `exec`. Never attach a node to an
 external runtime network as a workaround. Docker workspace bridge attachment
 errors require an accessible Linux-engine host namespace and an identifiable
 iptables backend. The helper changes only owned bridge rules. Do not disable the
 host firewall globally. Check Docker Desktop host-network restrictions separately.
+
+`Gateway firewall reconcile failed` with empty `podman logs` on an SELinux host
+usually means the gateway could not read its own state. Check the audit log, for example
+`ausearch -m avc -ts recent`, for `denied { read }` on `gateway.json` with
+`scontext=...container_t`. Current releases relabel owned state mounts (see
+[Installation](installation.md)). Services created by an older release keep their
+original mounts, so recreate them once: `empeira node destroy` each node,
+then `empeira down` and `empeira up`. If you used `label = false` in
+`~/.config/containers/containers.conf` as a workaround, remove it afterwards.
 Proxy errors require checking Squid source bindings and `proxy.nodes.global`/`proxy.nodes.rules`,
 not adding unrelated direct grants. Corporate DNS still follows host discovery;
 IPv6-only upstreams must be replaced with reachable IPv4 resolvers for this backend.

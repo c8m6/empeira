@@ -61,6 +61,13 @@ module Empeira
         ['relabel=shared']
       end
 
+      # Owned state mounts receive a shared SELinux label; services that also read user-owned
+      # content run without label separation. See SelinuxMounts.
+      def create_service_arguments(definition)
+        SelinuxMounts.new(state_root: context.locations.state).apply(super)
+      end
+      private :create_service_arguments
+
       def info_arguments
         ['info', '--format', 'json']
       end

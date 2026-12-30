@@ -233,6 +233,7 @@ module Empeira
     autoload :Podman, "#{__dir__}/empeira/runtime/podman"
     autoload :RecipeBuild, "#{__dir__}/empeira/runtime/recipe_build"
     autoload :RegistryDiagnostics, "#{__dir__}/empeira/runtime/registry_diagnostics"
+    autoload :SelinuxMounts, "#{__dir__}/empeira/runtime/selinux_mounts"
     autoload :ServiceArguments, "#{__dir__}/empeira/runtime/service_arguments"
     autoload :ServiceImages, "#{__dir__}/empeira/runtime/service_images"
     autoload :ServiceInspection, "#{__dir__}/empeira/runtime/service_inspection"
