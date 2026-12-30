@@ -18,7 +18,15 @@ module Empeira
         @state_root = canonical(state_root)
       end
 
-      def apply(arguments, service_key:)
+      def apply(arguments, definition:)
+        # The image and its command are not runtime options, even if they contain option-like strings.
+        option_count = arguments.size - definition.options.fetch('command', []).size - 1
+        label_mounts(arguments.take(option_count), service_key: definition.key) + arguments.drop(option_count)
+      end
+
+      private
+
+      def label_mounts(arguments, service_key:)
         foreign = false
         result = arguments.each_cons(2).with_index.each_with_object(arguments.dup) do |((flag, value), index), copy|
           next unless flag == '--mount' && bind?(value)
@@ -31,8 +39,6 @@ module Empeira
         end
         foreign && FOREIGN_MOUNT_SERVICES.include?(service_key) ? disable_labels(result) : result
       end
-
-      private
 
       def bind?(mount)
         mount.split(',').include?('type=bind')

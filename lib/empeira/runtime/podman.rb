@@ -64,7 +64,7 @@ module Empeira
       # Label only this workspace; allow foreign mounts only in the designated system services.
       def create_service_arguments(definition)
         SelinuxMounts.new(state_root: context.locations.workspace(definition.workspace))
-                     .apply(super, service_key: definition.key)
+                     .apply(super, definition: definition)
       end
       private :create_service_arguments
 
